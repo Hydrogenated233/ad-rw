@@ -1,0 +1,100 @@
+#app {
+  text-align: center;
+  
+}
+.app-container {
+  width: 80%;
+  margin: 0 auto;
+}
+.history-scroll {
+  max-height: 200px;
+  overflow-y: auto;
+
+  display: block;
+  list-style-type: none;
+  padding-left: 0;
+}
+
+.dontBeSoWide{
+  max-width: 40%;
+}
+
+.small {
+  zoom: 0.8;
+}
+.left{
+  text-align: left;
+}
+.right{
+  text-align: right;
+}
+
+
+/* 导航按钮激活样式 */
+.nav-bar button.active {
+  background: #bbb;
+  border-color: #555;
+  font-weight: bold;
+}
+
+.nav-bar {
+  margin: 10px 0;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.nav-bar button {
+  padding: 6px 14px;
+  cursor: pointer;
+  font-size: 14px;
+  border: 1px solid #888;
+  background: #f0f0f0;
+  border-radius: 4px;
+}
+.nav-bar button:hover { background: #ddd; }
+.nav-bar button.active {
+  background: #bbb;
+  border-color: #555;
+  font-weight: bold;
+}
+
+.settings-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+.settings-panel button {
+  padding: 8px 20px;
+  cursor: pointer;
+  font-size: 15px;
+  border: 1px solid #666;
+  background: #e8e8e8;
+  border-radius: 4px;
+  width: 200px;
+}
+.settings-panel button:hover { background: #d0d0d0; }
+.settings-panel .danger {
+  border-color: #c44;
+  color: #c44;
+}
+.settings-panel .danger:hover { background: #fdd; }
+
+.notify {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #333;
+  color: #fff;
+  padding: 8px 20px;
+  border-radius: 6px;
+  font-size: 14px;
+  z-index: 9999;
+  opacity: 1;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+.notify.hide { opacity: 0; }

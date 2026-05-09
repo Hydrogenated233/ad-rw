@@ -1,0 +1,12 @@
+{
+    "compilerOptions": {
+        "checkJs": true, // 开启 JS 文件的类型检查
+        "target": "ES6"  // 指定 ECMAScript 目标版本
+    },
+    "include": [
+        "**/*.js"        // 包含所有 JS 文件
+    ],
+    "exclude": [
+        "modules/*"
+    ]
+}

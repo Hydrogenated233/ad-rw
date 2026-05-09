@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh">
+  <head>
+    <meta charset="UTF-8">
+    <title>吃果糕</title>
+    <link href="css/base.css" rel="stylesheet" type="text/css" />
+    <style>
+
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div>
+        你有 {{format(player.antimatter)}} 反物质<br>
+        <div class="small">( + {{format(gain(1))}} /s )</div>
+      </div>
+      <!-- 导航栏 -->
+      <div class="nav-bar">
+        <button :class="{ active: page === 'game' }" @click="switchTo('game')">反物质</button>
+        <button :class="{ active: page === 'settings' }" @click="switchTo('settings')">设置</button>
+      </div>
+      <!-- 游戏页面 -->
+      <template v-if="page === 'game'">
+        <div class="app-container" style="text-align:center">
+          <br><br>
+          <table style="width:100%;border-collapse:separate;border-spacing:4px 2px">
+            <tr v-for="(dim,idx) in player.antimatterDimensions" class="dimension-row">
+              <td class="left" style="text-align:left;white-space:nowrap;width:40%">第{{num2chinese(idx+1)}}反物质维度 (x{{format(getAdimInfos(idx+1).multi)}})</td>
+              <td style="text-align:left;white-space:nowrap">{{format(dim)}}</td>
+              <td style="text-align:left;white-space:nowrap">( + {{format(AdimTickAdd(idx+1))}} /s )</td>
+              <td style="text-align:left;white-space:nowrap">({{format(getAdimInfos(idx+1).bought)}})</td>
+              <td style="text-align:left;white-space:nowrap"><button @click="buyAdim(idx+1)" :disabled="!canBuy(AdimCost(idx+1))">Cost: {{format(AdimCost(idx+1))}}</button></td>
+              <td style="text-align:left;white-space:nowrap"><button @click="buyAdim10(idx+1)" :disabled="!canBuy(AdimCost10(idx+1))">Buy Until 10 Cost: {{format(AdimCost10(idx+1))}}</button></td>
+            </tr>
+          </table>
+        </div>
+      </template>
+
+      <!-- 设置页面 -->
+      <template v-if="page === 'settings'">
+        <div style="text-align:center">
+          <h3>存档管理</h3>
+          <div class="settings-panel">
+            <button @click="saveGame">保存游戏</button>
+            <button @click="exportSave">导出到剪贴板</button>
+            <button @click="importSave">导入存档</button>
+            <button class="danger" @click="hardReset">硬重置</button>
+          </div>
+        </div>
+      </template>
+    </div>
+
+    <div id="notify" class="notify hide"></div>
+
+    <script src="modules/ExpantaNum.js"></script>
+    <script src="modules/format-expantanum.js"></script>
+    <script src="modules/pako.js"></script>
+    <script src="modules/vue.global.js"></script>
+    <script src="js/save.js"></script>
+    <script src="js/comp.js"></script>
+  </body>
+</html>
