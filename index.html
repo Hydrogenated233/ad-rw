@@ -1,62 +1,103 @@
 <!DOCTYPE html>
 <html lang="zh">
-  <head>
-    <meta charset="UTF-8">
-    <title>吃果糕</title>
-    <link href="css/base.css" rel="stylesheet" type="text/css" />
-    <style>
 
-    </style>
-  </head>
-  <body>
-    <div id="app">
-      <div>
-        你有 {{format(player.antimatter)}} 反物质<br>
-        <div class="small">( + {{format(gain(1))}} /s )</div>
-      </div>
-      <!-- 导航栏 -->
-      <div class="nav-bar">
-        <button :class="{ active: page === 'game' }" @click="switchTo('game')">反物质</button>
-        <button :class="{ active: page === 'settings' }" @click="switchTo('settings')">设置</button>
-      </div>
-      <!-- 游戏页面 -->
-      <template v-if="page === 'game'">
-        <div class="app-container" style="text-align:center">
-          <br><br>
-          <table style="width:100%;border-collapse:separate;border-spacing:4px 2px">
-            <tr v-for="(dim,idx) in player.antimatterDimensions" class="dimension-row">
-              <td class="left" style="text-align:left;white-space:nowrap;width:40%">第{{num2chinese(idx+1)}}反物质维度 (x{{format(getAdimInfos(idx+1).multi)}})</td>
+<head>
+  <meta charset="UTF-8">
+  <title>吃果糕</title>
+  <link href="css/base.css" rel="stylesheet" type="text/css" />
+  <style>
+
+  </style>
+</head>
+
+<body>
+  <div id="app">
+    <div>
+      你有 {{format(player.antimatter)}} 反物质<br>
+      <div class="small">( + {{format(gain(1))}} /s )</div>
+    </div>
+    <!-- 导航栏 -->
+    <div class="nav-bar">
+      <button :class="{ active: page === 'game' }" @click="switchTo('game')">反物质</button>
+      <button :class="{ active: page === 'settings' }" @click="switchTo('settings')">设置</button>
+    </div>
+    <!-- 游戏页面 -->
+    <template v-if="page === 'game'">
+      <div class="app-container" style="text-align:center">
+        <br>
+        <button @click="buyMax" style="margin-bottom:6px">全部购买 (M)</button><br>
+        <span>计数频率: {{format(countingFreq(),4)}} /s ( {{format(player.countingFreqBought)}} )</span>&nbsp;&nbsp;
+        <button :disabled="!canBuy(countingFreqCost())" @click="buyCountingFreq">
+          x {{format(countingFreqPre(),4)}} Cost: {{format(countingFreqCost())}}
+        </button>
+        <table style="width:100%;border-collapse:separate;border-spacing:4px 2px">
+          <tr v-for="(dim, idx) in player.antimatterDimensions" :key="idx" class="dimension-row">
+            <template v-if="idx < maxDims()">
+              <td style="text-align:left;white-space:nowrap;width:100%" class="left">
+                第{{num2chinese(idx+1)}}反物质维度 (x{{format(getAdimInfos(idx+1).multi)}})
+              </td>
               <td style="text-align:left;white-space:nowrap">{{format(dim)}}</td>
               <td style="text-align:left;white-space:nowrap">( + {{format(AdimTickAdd(idx+1))}} /s )</td>
               <td style="text-align:left;white-space:nowrap">({{format(getAdimInfos(idx+1).bought)}})</td>
-              <td style="text-align:left;white-space:nowrap"><button @click="buyAdim(idx+1)" :disabled="!canBuy(AdimCost(idx+1))">Cost: {{format(AdimCost(idx+1))}}</button></td>
-              <td style="text-align:left;white-space:nowrap"><button @click="buyAdim10(idx+1)" :disabled="!canBuy(AdimCost10(idx+1))">Buy Until 10 Cost: {{format(AdimCost10(idx+1))}}</button></td>
-            </tr>
-          </table>
+              <td style="text-align:left;white-space:nowrap">
+                <button @click="buyAdim(idx+1)" :disabled="!canBuy(AdimCost(idx+1))">
+                  Cost: {{format(AdimCost(idx+1))}}
+                </button>
+              </td>
+              <td style="text-align:left;white-space:nowrap">
+                <button @click="buyAdim10(idx+1)" :disabled="!canBuy(AdimCost10(idx+1))">
+                  Buy Until 10 Cost: {{format(AdimCost10(idx+1))}}
+                </button>
+              </td>
+            </template>
+          </tr>
+        </table>
+        <div style="display: flex; flex-wrap: wrap; gap: 64%; justify-content: center;">
+        <div class="boost-section" style="text-align:left;">
+          维度提升 {{ format(player.dimensionBoosts, 0) }}<br>
+          <span>需求: 第{{ boostReqDim() }}维度达到 {{ format(boostReqAmt(), 0) }}<br>
+          效果: {{ boostEffectText() }}<br></span>
+          <button :disabled="!boostAvailable()" @click="buyDimensionBoost">
+            维度提升
+          </button>
         </div>
-      </template>
 
-      <!-- 设置页面 -->
-      <template v-if="page === 'settings'">
-        <div style="text-align:center">
-          <h3>存档管理</h3>
-          <div class="settings-panel">
-            <button @click="saveGame">保存游戏</button>
-            <button @click="exportSave">导出到剪贴板</button>
-            <button @click="importSave">导入存档</button>
-            <button class="danger" @click="hardReset">硬重置</button>
-          </div>
+        <!-- 右侧：反物质星系区块（原样未改） -->
+        <div class="boost-section" style="text-align:right;">
+          反物质星系 {{ format(player.galaxies, 0) }}<br>
+          <span>需求: 第8维度达到 {{ format(galaxyReqAmt(), 0) }}<br>
+          效果: 频率基础倍率 +0.02<br></span>
+          <button :disabled="!galaxyAvailable()" @click="buyGalaxy">
+            反物质星系
+          </button>
         </div>
-      </template>
-    </div>
 
-    <div id="notify" class="notify hide"></div>
+      </div>
+      </div>
+    </template>
 
-    <script src="modules/ExpantaNum.js"></script>
-    <script src="modules/format-expantanum.js"></script>
-    <script src="modules/pako.js"></script>
-    <script src="modules/vue.global.js"></script>
-    <script src="js/save.js"></script>
-    <script src="js/comp.js"></script>
-  </body>
+    <!-- 设置页面 -->
+    <template v-if="page === 'settings'">
+      <div style="text-align:center">
+        <h3>存档管理</h3>
+        <div class="settings-panel">
+          <button @click="saveGame">保存游戏</button>
+          <button @click="exportSave">导出到剪贴板</button>
+          <button @click="importSave">导入存档</button>
+          <button class="danger" @click="hardReset">硬重置</button>
+        </div>
+      </div>
+    </template>
+  </div>
+
+  <div id="notify" class="notify hide"></div>
+
+  <script src="modules/ExpantaNum.js"></script>
+  <script src="modules/format-expantanum.js"></script>
+  <script src="modules/pako.js"></script>
+  <script src="modules/vue.global.js"></script>
+  <script src="js/save.js"></script>
+  <script src="js/comp.js"></script>
+</body>
+
 </html>

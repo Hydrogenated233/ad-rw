@@ -6,7 +6,4 @@
     "include": [
         "**/*.js"        // 包含所有 JS 文件
     ],
-    "exclude": [
-        "modules/*"
-    ]
 }
