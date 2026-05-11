@@ -29,8 +29,20 @@
   text-align: right;
 }
 
-
 /* 导航按钮激活样式 */
+
+
+.nav-bar button.inf.active {
+  background: #ffd17a;
+}
+
+.nav-bar button.inf:hover {
+  background: #ffc156;
+}
+.nav-bar button.inf {
+  background: #fecb73;
+}
+
 .nav-bar button.active {
   background: #bbb;
   border-color: #555;
@@ -58,6 +70,8 @@
   border-color: #555;
   font-weight: bold;
 }
+
+
 
 .settings-panel {
   display: flex;
@@ -98,3 +112,68 @@
   pointer-events: none;
 }
 .notify.hide { opacity: 0; }
+
+
+/* 水平分隔线 */
+.line {
+  width: 100%;
+  border-bottom: solid 1px #ddd;
+  height: 5px;
+  margin-bottom: 10px;
+}
+
+.upgrade-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 48px);
+  justify-content: center;
+  gap: 6px;
+  margin: 6px 0;
+}
+.up-btn {
+  width: 48px;
+  height: 48px;
+  border: solid 2px #aaa;
+  background: #e8e8e8;
+  color: #333;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: bold;
+  transition: transform 0.15s, background 0.15s;
+  border-radius: 2px;
+}
+.up-btn:hover {
+  background: #d0d0d0;
+  transform: scale(1.15);
+}
+.up-btn.up-locked {
+  background: #ccc;
+  color: #999;
+  border-color: #ddd;
+  cursor: default;
+}
+.up-btn.up-locked:hover {
+  transform: scale(1.15);
+  background: #ccc;
+}
+.up-btn.up-owned {
+  background: #4a8;
+  color: #fff;
+  border-color: #286;
+}
+.up-btn.up-owned:hover {
+  background: #5b9;
+}
+
+/* 升级描述 */
+.up-desc {
+  font-size: 14px;
+  color: #555;
+  text-align: center;
+  min-height: 42px;
+}
+
+
+

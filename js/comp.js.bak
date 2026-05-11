@@ -33,6 +33,7 @@ const app = createApp({
     const START_ANTIMATTER = E(10);
     const AUTOSAVE_MS = 15000;
     const NOTIFY_DELAY_MS = 1500;
+    const INFINITY = E(2).pow(1024);
 
     // ================================================================
     //  玩家默认状态 / Default Player State
@@ -47,6 +48,14 @@ const app = createApp({
         countingFreqBought: E(0),
         dimensionBoosts: E(0),
         galaxies: E(0),
+        infinityPoints: E(0),
+        infinityTimes: E(0),
+        InfinityBreaked: false,
+        infinityUpgrades: [],
+        totalTimePlayed: 0,
+        thisInfinityTime: 0,
+        fastestInfinity: Infinity,
+        bestIPPerMin: E(0)
       };
     }
 
@@ -175,7 +184,7 @@ const app = createApp({
     function boostMul(idx) {
       var n = player.value.dimensionBoosts.toNumber();
       var affected = Math.max(0, n - (idx - 1));
-      return E(2).pow(affected);
+      return boostMulBase().pow(affected);
     }
 
     /**
@@ -185,7 +194,9 @@ const app = createApp({
     function AdimMul(idx) {
       var bought = player.value.antimatterDimensionsBought[idx - 1];
       var tenths = bought.div(10).floor();
-      return DIM_MUL_BASE.pow(tenths).mul(boostMul(idx));
+      return dimMulBase().pow(tenths).mul(boostMul(idx))
+        .mul(infinityDimMult(idx)).mul(timeMultEffect()).mul(timeMult2Effect())
+        .mul(idx === 1 ? unspentBonusEffect() : E(1));
     }
 
     // ================================================================
@@ -283,7 +294,8 @@ const app = createApp({
     // ================================================================
 
     function countingFreqPre() {
-      return FREQ_BASE.add(player.value.galaxies.mul(0.02));
+      var galMult = hasInfinityUpgrade('galaxyBoost') ? E(2) : E(1);
+      return FREQ_BASE.add(player.value.galaxies.mul(0.02).mul(galMult));
     }
     function countingFreq() {
       return countingFreqPre().pow(player.value.countingFreqBought);
@@ -328,7 +340,8 @@ const app = createApp({
       return MAX_DIMS;
     }
     function boostReqAmt() {
-      return E(20).add(E(15).mul(max(E(0),player.value.dimensionBoosts.sub(4))))
+      var reduce = hasInfinityUpgrade('resetBoost') ? 9 : 0;
+      return E(20 - reduce).add(E(15 - reduce).mul(max(E(0),player.value.dimensionBoosts.sub(4))))
     }
     function boostAvailable() {
       var dimIdx = boostReqDim() - 1;
@@ -365,7 +378,8 @@ const app = createApp({
     // ================================================================
 
     function galaxyReqAmt() {
-      return E(80).add(player.value.galaxies.mul(60));
+      var reduce = hasInfinityUpgrade('resetBoost') ? 9 : 0;
+      return E(80 - reduce).add(player.value.galaxies.mul(E(60 - reduce)));
     }
     function galaxyAvailable() {
       return player.value.antimatterDimensions[7]
@@ -383,9 +397,165 @@ const app = createApp({
       player.value.countingFreqBought = E(0);
       player.value.dimensionBoosts = E(0);
       player.value.antimatter = START_ANTIMATTER;
+      applySkipReset();
     }
     // ================================================================
+    //  无限
+    // ================================================================
+    function infinityPointsGain(){
+      if(player.value.antimatter.lt(INFINITY))return E(0);
+      return E(10).pow(player.value.antimatter.log10().floor().div(308).sub(0.75)).floor()
+    }
+    function doInfinity(){
+      var gained = infinityPointsGain();
+      player.value.infinityPoints = player.value.infinityPoints.add(gained);
+      player.value.infinityTimes = player.value.infinityTimes.add(1);
+      // 最快无限追踪
+      if (player.value.thisInfinityTime < player.value.fastestInfinity && player.value.thisInfinityTime > 0) {
+        player.value.fastestInfinity = player.value.thisInfinityTime;
+      }
+      // 最佳 IP/min
+      var ipPerMin = gained.div(player.value.thisInfinityTime / 60);
+      if (player.value.thisInfinityTime > 0 && ipPerMin.gt(player.value.bestIPPerMin)) {
+        player.value.bestIPPerMin = ipPerMin;
+      }
+      player.value.thisInfinityTime = 0;
+      // 重置维度
+      for (var i = 0; i < MAX_DIMS; i++) {
+        player.value.antimatterDimensions[i] = E(0);
+        player.value.antimatterDimensionsBought[i] = E(0);
+        player.value.antimatterDimensionsMul[i] = E(1);
+      }
+      player.value.countingFreqBought = E(0);
+      player.value.dimensionBoosts = E(0);
+      player.value.galaxies = E(0);
+      player.value.antimatter = START_ANTIMATTER;
+      // skipReset 升级效果
+      applySkipReset();
+    }
 
+    // ================================================================
+    //  无限升级 / Infinity Upgrades
+    // ================================================================
+    /** @type {{id:string,cost:number,prereq:string|null,name:string,desc:string,detail:string}[]} */
+    const INFINITY_UPGRADES = [
+      { id: 'timeMult', cost: 1, prereq: null, name: 'timeMult',
+        desc: '反物质维度基于游戏时长获得倍率', detail: '(m/2)<sup>0.15</sup>, m=已玩游戏分钟' },
+      { id: '18Mult', cost: 1, prereq: 'timeMult', name: '18Mult',
+        desc: '第1和第8维度基于无限次数获得倍率', detail: '1 + I/5, I=无限次数' },
+      { id: '36Mult', cost: 1, prereq: '18Mult', name: '36Mult',
+        desc: '第3和第6维度基于无限次数获得倍率', detail: '1 + I/5, I=无限次数' },
+      { id: 'resetBoost', cost: 1, prereq: '36Mult', name: 'resetBoost',
+        desc: '维度提升和星系所需维度减少9', detail: '' },
+      { id: 'dimMult', cost: 1, prereq: null, name: 'dimMult',
+        desc: '购买10个维度倍率提升 (2x → 2.2x)', detail: '' },
+      { id: '27Mult', cost: 1, prereq: 'dimMult', name: '27Mult',
+        desc: '第2和第7维度基于无限次数获得倍率', detail: '1 + I/5, I=无限次数' },
+      { id: '45Mult', cost: 1, prereq: '27Mult', name: '45Mult',
+        desc: '第4和第5维度基于无限次数获得倍率', detail: '1 + I/5, I=无限次数' },
+      { id: 'galaxyBoost', cost: 1, prereq: '45Mult', name: 'galaxyBoost',
+        desc: '所有星系强度翻倍', detail: '' },
+      { id: 'timeMult2', cost: 1, prereq: null, name: 'timeMult2',
+        desc: '反物质维度基于本次无限时间获得倍率', detail: '(m/4)<sup>0.25</sup>, m=本次无限分钟' },
+      { id: 'unspentBonus', cost: 5, prereq: 'timeMult2', name: 'unspentBonus',
+        desc: '第1维度基于未花费无限点获得倍率', detail: '1 + (IP/2)<sup>1.5</sup>' },
+      { id: 'resetMult', cost: 7, prereq: 'unspentBonus', name: 'resetMult',
+        desc: '维度提升倍率提升 (2x → 2.5x)', detail: '' },
+      { id: 'passiveGen', cost: 10, prereq: 'resetMult', name: 'passiveGen',
+        desc: '自动生成无限点（基于最快无限）', detail: '每(最快无限×10)秒获得一次大坍缩得到的无限点' },
+      { id: 'skipReset1', cost: 20, prereq: null, name: 'skipReset1',
+        desc: '大坍缩/星系后初始解锁第5维度 + 1提升', detail: '' },
+      { id: 'skipReset2', cost: 40, prereq: 'skipReset1', name: 'skipReset2',
+        desc: '大坍缩/星系后初始解锁第6维度 + 2提升', detail: '' },
+      { id: 'skipReset3', cost: 80, prereq: 'skipReset2', name: 'skipReset3',
+        desc: '大坍缩/星系后初始解锁第7维度 + 3提升', detail: '' },
+      { id: 'skipResetGalaxy', cost: 300, prereq: 'skipReset3', name: 'skipResetGalaxy',
+        desc: '大坍缩/星系后初始解锁第8维度 + 4提升 + 1星系', detail: '' },
+      { id: 'ipOffline', cost: 1000, prereq: null, name: 'ipOffline',
+        desc: '离线时获得50%最佳IP/min', detail: '' },
+    ];
+
+    function hasInfinityUpgrade(id) {
+      return player.value.infinityUpgrades.indexOf(id) !== -1;
+    }
+    function canBuyInfinityUpgrade(id) {
+      var upg = INFINITY_UPGRADES.find(function(u) { return u.id === id; });
+      if (!upg) return false;
+      if (hasInfinityUpgrade(id)) return false;
+      if (upg.prereq && !hasInfinityUpgrade(upg.prereq)) return false;
+      return player.value.infinityPoints.gte(upg.cost);
+    }
+    function buyInfinityUpgrade(id) {
+      var upg = INFINITY_UPGRADES.find(function(u) { return u.id === id; });
+      if (!upg) return;
+      if (!canBuyInfinityUpgrade(id)) return;
+      player.value.infinityPoints = player.value.infinityPoints.sub(upg.cost);
+      player.value.infinityUpgrades.push(id);
+    }
+
+    // skipReset 应用
+    function applySkipReset() {
+      if (hasInfinityUpgrade('skipReset1')) {
+        player.value.dimensionBoosts = max(player.value.dimensionBoosts, E(1));
+      }
+      if (hasInfinityUpgrade('skipReset2')) {
+        player.value.dimensionBoosts = max(player.value.dimensionBoosts, E(2));
+      }
+      if (hasInfinityUpgrade('skipReset3')) {
+        player.value.dimensionBoosts = max(player.value.dimensionBoosts, E(3));
+      }
+      if (hasInfinityUpgrade('skipResetGalaxy')) {
+        player.value.dimensionBoosts = max(player.value.dimensionBoosts, E(4));
+        player.value.galaxies = max(player.value.galaxies, E(1));
+      }
+    }
+
+    // ================================================================
+    //  升级效果 / Upgrade Effects
+    // ================================================================
+
+    /** 维度购买10个倍率基础值（受dimMult升级影响） */
+    function dimMulBase() {
+      return hasInfinityUpgrade('dimMult') ? E(2.2) : E(2);
+    }
+
+    /** 维度提升倍率基础值（受resetMult升级影响） */
+    function boostMulBase() {
+      return hasInfinityUpgrade('resetMult') ? E(2.5) : E(2);
+    }
+
+    /** 无限维度倍率 (18/27/36/45Mult升级) */
+    function infinityDimMult(idx) {
+      var I = player.value.infinityTimes.toNumber();
+      var m = E(1).add(E(I).div(5));
+      if ((idx === 1 || idx === 8) && hasInfinityUpgrade('18Mult')) return m;
+      if ((idx === 2 || idx === 7) && hasInfinityUpgrade('27Mult')) return m;
+      if ((idx === 3 || idx === 6) && hasInfinityUpgrade('36Mult')) return m;
+      if ((idx === 4 || idx === 5) && hasInfinityUpgrade('45Mult')) return m;
+      return E(1);
+    }
+
+    /** 时间倍率 (timeMult升级) */
+    function timeMultEffect() {
+      if (!hasInfinityUpgrade('timeMult')) return E(1);
+      var minutes = player.value.totalTimePlayed / 60;
+      return max(E(1), E(minutes / 2).pow(0.15));
+    }
+
+    /** 本次无限时间倍率 (timeMult2升级) */
+    function timeMult2Effect() {
+      if (!hasInfinityUpgrade('timeMult2')) return E(1);
+      var minutes = player.value.thisInfinityTime / 60;
+      if (minutes <= 0) return E(1);
+      return max(E(1), E(minutes / 4).pow(0.25));
+    }
+
+    /** 未花费IP倍率 (unspentBonus升级，仅影响第1维度) */
+    function unspentBonusEffect() {
+      if (!hasInfinityUpgrade('unspentBonus')) return E(1);
+      var ip = player.value.infinityPoints;
+      return E(1).add(max(E(0), ip.div(2)).pow(1.5));
+    }
     /**
      * @param {number} num
      */
@@ -471,6 +641,17 @@ const app = createApp({
       }
       // 全局反物质由第一维度产出
       player.value.antimatter = player.value.antimatter.add(gain(tpsTarget));
+      if(!player.value.InfinityBreaked)player.value.antimatter=min(player.value.antimatter,INFINITY)
+      // 时间追踪
+      player.value.totalTimePlayed += __dev_gamespeed / tpsTarget;
+      player.value.thisInfinityTime += __dev_gamespeed / tpsTarget;
+      // 被动无限点生成
+      if (hasInfinityUpgrade('passiveGen') && player.value.fastestInfinity < Infinity) {
+        var pgDiv = max(E(1), E(player.value.fastestInfinity * 10));
+        player.value.infinityPoints = player.value.infinityPoints.add(
+          infinityPointsGain().mul(__dev_gamespeed / tpsTarget).div(pgDiv)
+        );
+      }
     };
 
     // ================================================================
@@ -478,6 +659,7 @@ const app = createApp({
     // ================================================================
 
     const page = ref("game");
+    const hoveredUpgrade = ref(null);
     /**
      * @param {any} p
      */
@@ -519,6 +701,9 @@ const app = createApp({
       countingFreq, countingFreqPre, countingFreqCost, buyCountingFreq, buyMax,
       maxDims, boostReqDim, boostReqAmt, boostAvailable, boostEffectText, buyDimensionBoost,
       galaxyReqAmt, galaxyAvailable, buyGalaxy,
+      infinityPointsGain, doInfinity,
+      INFINITY_UPGRADES, hasInfinityUpgrade, canBuyInfinityUpgrade, buyInfinityUpgrade,
+      hoveredUpgrade,
       saveGame, loadGame, exportSave, importSave, hardReset,
       page, switchTo,
     };
