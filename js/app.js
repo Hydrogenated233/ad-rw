@@ -43,7 +43,7 @@ var app = createApp({
             .add(Dims.AdimTickAdd(i + 1).div(tpsTarget).mul(__dev_gamespeed));
         }
       }
-      player.value.antimatter = player.value.antimatter.add(Dims.gain(tpsTarget).mul(__dev_gamespeed / tpsTarget));
+      player.value.antimatter = player.value.antimatter.add(Dims.gain(tpsTarget).mul(__dev_gamespeed));
       if (!player.value.InfinityBreaked) {
         player.value.antimatter = min(player.value.antimatter, INFINITY);
       }
